@@ -1,0 +1,111 @@
+@language typescript
+@framework fastify
+@stripTypes
+import { FastifyPluginAsync } from "fastify"
+
+@if dbType === "postgres" || dbType === "mysql"
+import { db } from "../db/index"
+@endif
+
+@if dbType === "mongo"
+import { db } from "../db/mongoose"
+@endif
+
+@if hasAuth
+import { signTokens } from "../utils/jwt"
+@endif
+
+@if hasValidation
+import { validateRoute as validate } from "../utils/validate"
+import { z } from "zod"
+@endif
+
+@if hasLogger
+import { logger } from "../utils/logger"
+@endif
+
+const authRoutes: FastifyPluginAsync = async (fastify) => {
+
+  @if hasValidation
+  const loginSchema = z.object({
+    body: z.object({
+      email: z.string().email(),
+      password: z.string().min(6),
+    }),
+  })
+  @endif
+
+  @if hasValidation
+  fastify.post(
+    "/login",
+    validate(loginSchema),
+    async (req, reply) => {
+      const { email } = req.body as { email: string; password: string }
+  @endif
+
+  @if !hasValidation
+  fastify.post(
+    "/login",
+    async (req, reply) => {
+      const { email, password } = req.body as { email: string; password: string }
+  @endif
+
+      @if dbType === "postgres" || dbType === "mysql"
+      const user = await db.user.findUnique({
+        where: { email },
+        select: { id: true, email: true, name: true },
+      })
+      @endif
+
+      @if dbType === "mongo"
+      const user = await db.user.findUnique({ where: { email } })
+      @endif
+
+      if (!user) {
+        return reply.status(401).send({
+          success: false,
+          error: "Invalid credentials",
+        })
+      }
+
+     const { accessToken, refreshToken } = signTokens({ sub: user.id });
+
+      @if hasLogger
+      logger.info({ userId: user.id }, "User logged in")
+      @endif
+
+      @if !hasLogger
+      console.log({ userId: user.id }, "User logged in")
+      @endif
+      
+      return reply.send({
+        success: true,
+        accessToken,
+        refreshToken,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name ?? undefined,
+        },
+      })
+    }
+  )
+
+  fastify.get(
+    "/me",
+    { preHandler: fastify.authenticate },
+    async (req, reply) => {
+      if (!req.user) {
+        return reply.status(401).send({
+          success: false,
+          error: "Unauthorized",
+        })
+      }
+
+      return reply.send({ user: req.user })
+    }
+  )
+}
+
+export default authRoutes
+@endStripTypes

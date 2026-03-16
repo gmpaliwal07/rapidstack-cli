@@ -1,0 +1,111 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Rapid",
+  "scopeName": "source.rapid",
+  "fileTypes": ["rapid"],
+  "firstLineMatch": "^\\s*@language\\s+",
+  "patterns": [
+    {
+      "comment": "Top-level metadata lines like @language json, @framework express, etc.",
+      "match": "^\\s*@(language|framework|description|author)\\b\\s*(.+)$",
+      "captures": {
+        "1": { "name": "keyword.control.directive.metadata.rapid" },
+        "2": { "name": "string.unquoted.metadata.rapid" }
+      }
+    },
+    {
+      "comment": "Main content after @language declaration",
+      "begin": "^\\s*@language\\s+(json|typescript|javascript|yaml)\\b",
+      "end": "$",
+      "beginCaptures": {
+        "0": { "name": "keyword.control.directive.metadata.rapid" }
+      },
+      "patterns": [
+        {
+          "include": "#language-specific-content"
+        }
+      ]
+    },
+    {
+      "comment": "Fallback: if no @language, treat as TypeScript",
+      "begin": "^",
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#embedded-typescript"
+        }
+      ]
+    }
+  ],
+
+  "repository": {
+    "language-specific-content": {
+      "patterns": [
+        {
+          "comment": "For @language json → embed JSON, but allow @directives and @{...}",
+          "include": "source.json"
+        },
+        {
+          "include": "#rapid-directives"
+        },
+        {
+          "include": "#interpolation"
+        }
+      ]
+    },
+
+    "embedded-typescript": {
+      "patterns": [
+        {
+          "include": "source.ts"
+        },
+        {
+          "include": "#rapid-directives"
+        },
+        {
+          "include": "#interpolation"
+        }
+      ]
+    },
+
+    "rapid-directives": {
+      "patterns": [
+        {
+          "name": "keyword.control.directive.rapid",
+          "match": "\\b@(if|endif|include|stripTypes|endStripTypes)\\b"
+        },
+        {
+          "name": "keyword.control.directive.rapid",
+          "match": "\\b@(if|endif)\\b\\s+.*$"
+        },
+        {
+          "name": "keyword.control.directive.rapid",
+          "match": "^\\s*@(stripTypes|endStripTypes)\\s*$"
+        }
+      ]
+    },
+
+    "interpolation": {
+      "begin": "@\\{",
+      "end": "\\}",
+      "name": "variable.interpolation.rapid",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.interpolation.begin.rapid" }
+      },
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.interpolation.end.rapid" }
+      },
+      "contentName": "source.ts",
+      "patterns": [{ "include": "source.ts" }]
+    }
+  },
+
+  "injections": {
+    "L:source.json - string - comment": {
+      "patterns": [{ "include": "#rapid-directives" }, { "include": "#interpolation" }]
+    },
+    "L:source.ts - string - comment": {
+      "patterns": [{ "include": "#rapid-directives" }, { "include": "#interpolation" }]
+    }
+  }
+}

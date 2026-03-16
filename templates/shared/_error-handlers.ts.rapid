@@ -1,0 +1,72 @@
+@language typescript
+@stripTypes
+import type { Request, Response, NextFunction } from "express"
+
+@if framework === "express"
+app.use((req: Request, res: Response) => {
+  res.status(404).json({
+    error: "Route not found",
+    method: req.method,
+    path: req.originalUrl,
+  })
+})
+
+app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+  const status = err.status || err.statusCode || 500
+  const message = err.message || "Internal server error"
+
+  @if hasLogger
+  logger.error(
+    {
+      err,
+      method: req.method,
+      url: req.originalUrl,
+      ip: req.ip,
+      userId: req.user?.id,
+      status,
+    },
+    "Unhandled exception"
+  )
+  @endif
+
+  res.status(status).json({
+    error: message,
+    ...(process.env.NODE_ENV !== "production" ? { stack: err.stack } : {}),
+  })
+})
+@endif
+
+@if framework === "fastify"
+app.setNotFoundHandler((request, reply) => {
+  reply.status(404).send({
+    error: "Route not found",
+    method: request.method,
+    url: request.url,
+  })
+})
+
+app.setErrorHandler((error, request, reply) => {
+  const status = error.statusCode || 500
+  const message = error.message || "Internal server error"
+
+  @if hasLogger
+  app.log.error(
+    {
+      err: error,
+      method: request.method,
+      url: request.url,
+      ip: request.ip,
+      userId: request.raw.user?.id,
+      status,
+    },
+    "Unhandled exception"
+  )
+  @endif
+
+  reply.status(status).send({
+    error: message,
+    ...(process.env.NODE_ENV !== "production" ? { stack: error.stack } : {}),
+  })
+})
+@endif
+@endStripTypes

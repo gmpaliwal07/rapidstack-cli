@@ -1,0 +1,33 @@
+
+@language typescript
+generator client {
+  provider = "prisma-client-js"
+  @if isMonorepo
+  output = "../../api/generated/client"
+  @endif
+
+  @if !isMonorepo
+    output = "./generated/client"
+  @endif
+}
+
+datasource db {
+  @if dbType == "postgres"
+  provider = "postgresql"
+  @endif
+  @if dbType == "mysql"
+  provider = "mysql"
+  @endif
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String
+  role      String   @default("user")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}

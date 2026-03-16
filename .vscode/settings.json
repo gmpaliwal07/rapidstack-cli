@@ -1,0 +1,55 @@
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+  "[typescript]": {
+    "editor.defaultFormatter": "vscode.typescript-language-features"
+  },
+  "[javascript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "files.associations": {
+    "*.rapid": "rapid"
+  },
+  "editor.tokenColorCustomizations": {
+    "textMateRules": [
+      {
+        "scope": "keyword.control.directive.metadata.rapid",
+        "settings": { "foreground": "#8b5cf6", "fontStyle": "bold" }
+      },
+      {
+        "scope": "keyword.control.directive.rapid",
+        "settings": { "foreground": "#3b82f6", "fontStyle": "bold" }
+      },
+      {
+        "scope": "variable.interpolation.rapid",
+        "settings": { "foreground": "#f97316" }
+      },
+      {
+        "scope": "punctuation.definition.interpolation",
+        "settings": { "foreground": "#f97316" }
+      },
+      {
+        "scope": "support.type.language.json.rapid",
+        "settings": { "foreground": "#10b981", "fontStyle": "bold" }
+      }
+    ]
+  },
+  "files.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.turbo": true,
+    "**/bun.lockb": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.turbo": true,
+    "**/bun.lockb": true
+  }
+}

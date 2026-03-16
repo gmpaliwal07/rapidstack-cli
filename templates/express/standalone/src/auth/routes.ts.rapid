@@ -1,0 +1,88 @@
+@language typescript
+@framework express
+@stripTypes
+import { Router } from "express"
+
+@if dbType === "postgres" || dbType === "mysql" 
+import { db } from "../db/index"
+@endif
+
+@if dbType === "mongo"
+import { db } from "../db/mongoose"
+@endif
+
+@if hasAuth
+import {signTokens} from "../utils/jwt"
+@endif
+
+@if hasValidation
+import { validate } from "../utils/validate"
+import { z } from "zod"
+@endif
+
+@if hasLogger
+import { logger } from "../utils/logger"
+@endif
+
+const router : Router = Router()
+
+@if hasValidation
+const loginSchema = z.object({
+  body: z.object({
+    email: z.string().email(),
+    password: z.string().min(6), 
+  }),
+})
+@endif
+
+@if hasValidation
+router.post("/login", validate(loginSchema), async (req, res) => {
+@endif
+@if !hasValidation
+router.post("/login", async (req, res) => {
+@endif
+  const { email, password } = req.body
+  let user: { id: string; email: string; name?: string | null } | null = null
+
+  @if dbType === "postgres" || dbType === "mysql"
+  user = await db.user.findUnique({
+    where: { email },
+    select: { id: true, email: true, name: true },
+  })
+  @endif
+
+  @if dbType === "mongo"
+  user = await db.user.findUnique({ where : email })
+  @endif
+
+  if (!user) {
+    return res.status(401).json({ success: false, error: "Invalid credentials" })
+  }
+
+
+  const {accessToken, refreshToken} = signTokens({ sub: user.id });
+
+  @if hasLogger
+  logger.info({ userId: user.id }, "User logged in")
+  @endif
+
+  @if !hasLogger
+  console.log({ userId: user.id }, "User logged in")
+  @endif
+  
+  res.json({
+    success: true,
+    accessToken,
+    refreshToken,
+    user: { id: user.id, email: user.email, name: user.name ?? undefined },
+  })
+})
+
+
+router.get("/me", (req, res) => {
+  if (!req.user) return res.status(401).json({ success: false, error: "Unauthorized" })
+  res.json({ user: req.user })
+})
+
+export default router
+@endStripTypes

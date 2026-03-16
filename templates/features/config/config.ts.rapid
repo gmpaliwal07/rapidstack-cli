@@ -1,0 +1,61 @@
+@language typescript
+import dotenv from 'dotenv'
+
+dotenv.config()
+@stripTypes
+
+interface Config {
+  nodeEnv: string
+  port: number
+
+  @if dbType === "postgres" || dbType === "mysql"
+  databaseUrl: string
+  @endif
+
+  @if dbType === "mongo"
+  mongoUri: string
+  dbName: string
+  @endif
+
+  @if hasAuth
+  jwtPrivateKey: string
+  jwtPublicKey: string
+  jwtIssuer: string
+  jwtAudience: string
+  jwtSecret?: string
+  accessTokenExpiresIn: string
+  refreshTokenExpiresIn: string
+  @endif
+
+    @if hasSecurity
+  allowedOrigins?: string[]
+  @endif
+}
+
+export const config = {
+  nodeEnv: process.env.NODE_ENV || "development",
+  port: Number(process.env.PORT) || 3000,
+
+  @if dbType === "postgres" || dbType === "mysql"
+  databaseUrl: process.env.DATABASE_URL!,
+  @endif
+
+  @if dbType === "mongo"
+  mongoUri: process.env.MONGO_URI!,
+  dbName: process.env.DB_NAME!,
+  @endif
+
+  @if hasAuth
+  jwtPrivateKey: (process.env.JWT_PRIVATE_KEY || "").replace(/\\n/g, "\n"),
+  jwtPublicKey: (process.env.JWT_PUBLIC_KEY || "").replace(/\\n/g, "\n"),
+  jwtIssuer: process.env.JWT_ISSUER || "https://yourdomain.com",
+  jwtAudience: process.env.JWT_AUDIENCE || "https://yourdomain.com",
+  jwtSecret: process.env.JWT_SECRET,
+  accessTokenExpiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || "15m",
+  refreshTokenExpiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || "7d",
+  @endif
+  @if hasSecurity
+    allowedOrigins: process.env.ALLOWED_ORIGINS?.split(",").map(s => s.trim()) || ["*"],
+  @endif
+} as const satisfies Config
+@endStripTypes

@@ -1,0 +1,55 @@
+@language typescript
+@stripTypes
+import type { FastifyRequest, FastifyReply, FastifySchema, RouteShorthandOptions } from 'fastify'
+import { z, ZodSchema } from 'zod'
+@if hasLogger
+import { logger } from './logger'
+@endif
+
+export const createValidatorHandler = (schema: ZodSchema) => {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    try {
+      schema.parse({
+        body: request.body,
+        query: request.query,
+        params: request.params,
+      })
+    } catch (error: any) {
+@if hasLogger
+      logger.warn(
+        {
+          path: request.url,
+          method: request.method,
+          ip: request.ip,
+          errors: error.errors,
+        },
+        'Validation failed'
+      )
+@endif
+@if !hasLogger
+      console.warn('Validation failed', {
+          path: request.url,
+          method: request.method,
+          ip: request.ip,
+          errors: error.errors,
+        })  
+@endif
+
+      return reply.status(400).send({
+        success: false,
+        error: 'Validation failed',
+        details: error.errors.map((e: any) => ({
+          path: e.path.join('.'),
+          message: e.message,
+        })),
+      })
+    }
+  }
+}
+
+export const validateRoute = (schema: ZodSchema): RouteShorthandOptions => {
+  return {
+    preHandler: createValidatorHandler(schema),
+  }
+}
+@endStripTypes

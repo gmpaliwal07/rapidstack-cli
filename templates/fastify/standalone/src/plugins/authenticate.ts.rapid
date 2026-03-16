@@ -1,0 +1,68 @@
+@language typescript
+@stripTypes
+import fp from "fastify-plugin"
+import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify"
+
+@if hasAuth
+import { jwtService } from "../utils/jwt"
+@endif
+
+@if dbType === "postgres" || dbType === "mysql"
+import { db } from "../db/index"
+@endif
+
+@if dbType === "mongo"
+import { db } from "../db/mongoose"
+@endif
+
+declare module "fastify" {
+  interface FastifyRequest {
+    user?: { id: string; email: string; name?: string; role?: string }
+  }
+
+  interface FastifyInstance {
+    authenticate: (request: FastifyRequest, reply: FastifyReply) => void | Promise<void>
+  }
+}
+
+export default fp(async (fastify: FastifyInstance) => {
+  fastify.decorateRequest("user", null)
+
+  fastify.addHook("preHandler", async (request: FastifyRequest, reply: FastifyReply) => {
+    const auth = request.headers.authorization
+    if (!auth?.startsWith("Bearer ")) return
+
+    try {
+      const payload = jwtService.verifyToken(auth.split(" ")[1])
+
+      if (!payload.sub) throw new Error("Token missing user ID")
+
+   @if dbType === "postgres" || dbType === "mysql"
+    const user = await db.user.findOne({ where: { id: payload.sub } })
+@endif
+
+@if dbType === "mongo"
+    const user = await db.user.findById(payload.sub)
+@endif
+
+      if (!user) throw new Error("User not found")
+      request.user = user
+ 
+
+      @if !hasDatabase
+      request.user = { id: payload.sub, email: payload.email, role: payload.role }
+      @endif
+    } catch (err) {
+    }
+  })
+
+   fastify.decorate("authenticate", async (request, reply) => {
+    if (!request.user) {
+      return reply.status(401).send({
+        success: false,
+        error: "Unauthorized",
+      })
+    }
+  })
+}, { name: "auth" })
+@endStripTypes

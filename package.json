@@ -1,0 +1,74 @@
+{
+  "name": "rapidstack-cli",
+  "version": "1.2.3",
+  "description": "Production-ready Node.js boilerplate generator - Express/Fastify in <10s",
+  "author": "Gaurav Paliwal <gmpaliwal21@gmail.com>",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "cli",
+    "boilerplate",
+    "generator",
+    "express",
+    "fastify",
+    "typescript",
+    "javascript",
+    "node",
+    "prisma",
+    "mongodb",
+    "postgresql"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gmpaliwal07/rapidstack-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/gmpaliwal07/rapidstack-cli/issues"
+  },
+  "homepage": "https://github.com/gmpaliwal07/rapidstack-cli#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "rapidstack-cli": "./dist/cli.cjs"
+  },
+  "files": [
+    "dist/cli.cjs",
+    "dist/index.js",
+    "templates"
+  ],"scripts": {
+  "dev": "bun run src/index.ts",
+  "start": "bun dist/cli.cjs",
+  "build": "bun build src/index.ts --outfile dist/index.js --target bun --format cjs --minify --external:@babel/core --external:@babel/preset-typescript",
+  "postbuild": "bun run scripts/postbuild.ts && chmod +x dist/cli.cjs",
+  "prepublishOnly": "bun run build",
+  "clean": "rm -rf dist",
+  "typecheck": "tsc --noEmit",
+  "format": "prettier --write \"**/*.{ts,js,json,md,yaml}\" --cache",
+  "prepare": "husky install"
+},
+  "dependencies": {
+    "@babel/core": "^7.28.5",
+    "@babel/preset-typescript": "^7.28.5",
+    "@clack/prompts": "^0.11.0",
+    "boxen": "^8.0.1",
+    "chalk": "^5.3.0",
+    "fs-extra": "^11.2.0",
+    "pino": "^10.1.0",
+    "prettier": "^3.7.3",
+    "prisma": "^7.0.1"
+  },
+  "devDependencies": {
+    "@types/babel__core": "^7.20.5",
+    "@types/fs-extra": "^11.0.4",
+    "@types/node": "^22.7.5",
+    "@types/bun": "^1.3.3",
+    "husky": "^9.1.6",
+    "lint-staged": "^15.2.10",
+    "typescript": "^5.6.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "bun": ">=1.1.0"
+  }
+}

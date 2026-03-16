@@ -1,0 +1,162 @@
+@language typescript
+@stripTypes
+
+import mongoose from "mongoose"
+@if hasLogger
+import { logger } from "../utils/logger"
+@endif
+
+import { User } from "../models/user.model"
+
+@if hasConfig
+import { config } from "../../config/config"
+@endif
+
+export const db = {
+  user: {
+    findUnique: async ({ where }: { where: { id?: string; email?: string } }) => {
+      if (where.id) return User.findById(where.id).lean().select("-password -__v").exec()
+      if (where.email) return User.findOne({ email: where.email }).lean().select("-password -__v").exec()
+      return null
+    },
+
+    findById: (id: string) => User.findById(id).lean().select("-password -__v").exec(),
+
+    create: async ({ data }: { data: any }) => {
+      const user = await User.create(data)
+      const plain = user.toObject()
+      const { password, __v, ...safe } = plain as any
+      return safe
+    },
+
+    update: async ({ where, data }: { where: { id: string }; data: any }) => {
+      return User.findByIdAndUpdate(where.id, data, { new: true })
+        .lean()
+        .select("-password -__v")
+        .exec()
+    },
+
+    delete: async ({ where }: { where: { id: string } }) => {
+      return User.findByIdAndDelete(where.id).lean().exec()
+    },
+  },
+}
+
+export const connectDB = async (): Promise<void> => {
+  if (mongoose.connection.readyState >= 1) return
+
+  @if hasConfig
+  const uri = config.mongoUri
+  const dbName = config.dbName
+  @endif
+
+  @if !hasConfig
+  const uri = process.env.MONGO_URI
+  const dbName = process.env.DB_NAME
+  @endif
+
+  if (!uri) {
+
+    @if hasLogger
+    logger.error("MONGO_URI is not defined")
+    @endif
+
+    @if !hasLogger
+    console.log("MONGO_URI is not defined")
+    @endif
+
+    process.exit(1)
+  }
+
+  try {
+    await mongoose.connect(uri, {
+      dbName,
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000,
+      family: 4,
+    } as mongoose.ConnectOptions)
+
+    @if hasLogger
+    logger.info(`MongoDB connected → ${dbName}`)
+    @endif
+
+    @if !hasLogger
+    console.log(`MongoDB connected → ${dbName}`)
+    @endif
+
+  } catch (error: any) {
+    
+    @if hasLogger
+    logger.error({ err: error.message }, "MongoDB connection failed")
+    @endif
+
+    @if !hasLogger
+    console.log(`MongoDB connection failed ${error}`)
+    @endif
+
+    if (process.env.NODE_ENV !== "production") {
+      
+      @if hasLogger
+      logger.info("Retrying in 5s...")
+      @endif
+
+      @if !hasLogger
+      console.log("Retrying in 5s...")
+      @endif
+
+      setTimeout(connectDB, 5000)
+    } else {
+      process.exit(1)
+    }
+  }
+}
+
+mongoose.connection.on("connected", () => 
+
+@if hasLogger
+logger.info("Mongoose connected")
+@endif
+
+@if !hasLogger
+console.log("Mongoose connected")
+@endif
+
+)
+mongoose.connection.on("error", (err) => 
+@if hasLogger
+logger.error({ err }, "Mongoose connection error")
+@endif
+
+@if !hasLogger
+console.log(`Mongoose connection error ${err}`)
+@endif
+
+)
+mongoose.connection.on("disconnected", () => 
+@if hasLogger
+logger.warn("Mongoose disconnected")
+@endif
+
+@if !hasLogger
+console.log("Mongoose disconnected")
+@endif
+
+)
+
+process.on("SIGINT", async () => {
+  await mongoose.connection.close()
+  @if hasLogger 
+  logger.info("Mongoose closed – app terminated")
+  @endif
+
+  @if !hasLogger
+  console.log("Mongoose closed – app terminated")
+  @endif
+
+  process.exit(0)
+})
+
+connectDB()
+
+@endStripTypes

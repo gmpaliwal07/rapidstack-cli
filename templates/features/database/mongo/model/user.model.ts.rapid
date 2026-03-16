@@ -1,0 +1,29 @@
+@language typescript
+@stripTypes
+import mongoose from "mongoose";
+
+const userSchema = new mongoose.Schema(
+  {
+    id: {
+      type: String,
+      default: () => new mongoose.Types.ObjectId().toString(),
+      unique: true,
+    },
+    email: {
+      type: String,
+      unique: true,
+      required: true,
+    },
+    name: {
+      type: String,
+      default: null,
+    }
+  },
+  {
+    timestamps: true,
+  }
+);
+
+export const User = mongoose.model("User", userSchema);
+
+@endStripTypes

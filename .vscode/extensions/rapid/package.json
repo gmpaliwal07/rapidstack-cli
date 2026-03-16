@@ -1,0 +1,47 @@
+{
+  "name": "rapid-language",
+  "displayName": "Rapid Template",
+  "description": "Blazing fast .rapid templates • TypeScript-json only • @if • @{var} • @include",
+  "version": "2.2.0",
+  "author": {
+    "name": "Gaurav Paliwal",
+    "url": "https://gauravpaliwal-dev.in"
+  },
+  "publisher": "rapid",
+  "icon": "./logo.png",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Snippets"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "rapid",
+        "aliases": [
+          "Rapid",
+          "rapid"
+        ],
+        "extensions": [
+          ".rapid"
+        ],
+        "firstLine": "^\\s*@language\\s+typescript",
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./logo.png",
+          "dark": "./logo.png"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "rapid",
+        "scopeName": "source.rapid",
+        "path": "./syntaxes/rapid.tmLanguage.json"
+      }
+    ]
+  }
+}

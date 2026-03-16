@@ -1,0 +1,7 @@
+src/
+scripts/
+tsconfig.json
+*.tsbuildinfo
+.gitignore
+README.md
+CHANGELOG.md

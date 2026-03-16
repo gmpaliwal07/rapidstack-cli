@@ -1,0 +1,63 @@
+@language typescript
+@stripTypes
+
+@if dbType === "postgres" || dbType === "mysql"
+import { db } from "./index"
+@endif
+
+@if dbType === "mongo"
+import { db } from "./mongoose"
+@endif
+
+@if hasLogger
+import { logger } from "../utils/logger"
+@endif
+
+
+async function main(): Promise<void> {
+  if (process.env.NODE_ENV === "production") {
+    @if hasLogger
+    logger.info("Skipping database migrations in production")
+    @endif  
+
+    @if !hasLogger
+    console.log("Skipping database migrations in production")
+    @endif
+    return
+  }
+
+@if hasLogger
+  logger.info("Running database health check in development...")
+@endif
+
+@if !hasLogger
+  console.log("Running database health check in development...")
+@endif
+
+  try {
+    await db.$executeRaw`SELECT 1`
+
+    @if hasLogger
+    logger.info("Database connection successful")
+    @endif
+
+    @if !hasLogger
+    console.log("Database connection successful")
+    @endif
+
+  } catch (error: any) {
+
+    @if hasLogger
+    logger.error({ err: error.message }, "Database connection failed")
+    @endif
+    
+    @if !hasLogger
+    console.log("Database connection failed")
+    @endif
+    
+    process.exit(1)
+  }
+}
+
+main()
+@endStripTypes
