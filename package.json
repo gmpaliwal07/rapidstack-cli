@@ -1,6 +1,6 @@
 {
   "name": "rapidstack-cli",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Production-ready Node.js boilerplate generator - Express/Fastify in <10s",
   "author": "Gaurav Paliwal <gmpaliwal21@gmail.com>",
   "license": "MIT",
@@ -36,17 +36,18 @@
     "dist/cli.cjs",
     "dist/index.js",
     "templates"
-  ],"scripts": {
-  "dev": "bun run src/index.ts",
-  "start": "bun dist/cli.cjs",
-  "build": "bun build src/index.ts --outfile dist/index.js --target bun --format cjs --minify --external:@babel/core --external:@babel/preset-typescript",
-  "postbuild": "bun run scripts/postbuild.ts && chmod +x dist/cli.cjs",
-  "prepublishOnly": "bun run build",
-  "clean": "rm -rf dist",
-  "typecheck": "tsc --noEmit",
-  "format": "prettier --write \"**/*.{ts,js,json,md,yaml}\" --cache",
-  "prepare": "husky install"
-},
+  ],
+  "scripts": {
+    "dev": "bun run src/index.ts",
+    "start": "bun dist/cli.cjs",
+    "build": "bun build src/index.ts --outfile dist/index.js --target bun --format cjs --minify --external:@babel/core --external:@babel/preset-typescript",
+    "postbuild": "bun run scripts/postbuild.ts && chmod +x dist/cli.cjs",
+    "prepublishOnly": "bun run build",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"**/*.{ts,js,json,md,yaml}\" --cache",
+    "prepare": "husky install"
+  },
   "dependencies": {
     "@babel/core": "^7.28.5",
     "@babel/preset-typescript": "^7.28.5",
