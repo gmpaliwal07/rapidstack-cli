@@ -40,7 +40,7 @@
   "scripts": {
     "dev": "bun run src/index.ts",
     "start": "bun dist/cli.cjs",
-    "build": "bun build src/index.ts --outfile dist/index.js --target bun --format cjs --minify --external:@babel/core --external:@babel/preset-typescript",
+    "build": "bun build src/index.ts --outfile dist/index.js --target node --format cjs --minify --external:@babel/core --external:@babel/preset-typescript",
     "postbuild": "bun run scripts/postbuild.ts && chmod +x dist/cli.cjs",
     "prepublishOnly": "bun run build",
     "clean": "rm -rf dist",
