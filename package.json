@@ -1,6 +1,6 @@
 {
   "name": "rapidstack-cli",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "Production-ready Node.js boilerplate generator - Express/Fastify in <10s",
   "author": "Gaurav Paliwal <gmpaliwal21@gmail.com>",
   "license": "MIT",
