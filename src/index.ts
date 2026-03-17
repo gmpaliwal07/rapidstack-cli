@@ -1,7 +1,7 @@
 import chalk from 'chalk'
 import * as p from '@clack/prompts'
 import path from 'path'
-import { $ } from 'bun'
+import { execSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import { getUserInputs } from './prompts'
 import { validatePackageManager, validateProject } from './validator'
@@ -98,9 +98,9 @@ async function createWorkspaceConfig(projectDir: string, config: any) {
 
 async function initGit(projectDir: string): Promise<boolean> {
   try {
-    await $`git init -q ${projectDir}`.quiet()
-    await $`git -C ${projectDir} add .`.quiet()
-    await $`git -C ${projectDir} commit -qm "chore: initial commit via RapidStack"`.quiet()
+    execSync(`git init -q "${projectDir}"`, { stdio: 'ignore' })
+    execSync(`git -C "${projectDir}" add .`, { stdio: 'ignore' })
+    execSync(`git -C "${projectDir}" commit -qm "chore: initial commit via RapidStack"`, { stdio: 'ignore' })
     return true
   } catch {
     p.log.warn(chalk.yellow('Git initialization failed (git may not be installed or accessible).'))
@@ -112,7 +112,7 @@ async function main() {
   p.intro(
     boxen(
       `${chalk.bold.cyan('RapidStack')} — ${chalk.whiteBright('Production Node.js Boilerplate')}\n` +
-        `${chalk.gray('Fast | Modular | Secure')}`,
+      `${chalk.gray('Fast | Modular | Secure')}`,
       {
         padding: 1,
         margin: 1,
@@ -189,14 +189,13 @@ ${chalk.bold.green(name)} is ready! 🚀${gitInitialized ? '' : chalk.yellow(' (
 ${chalk.cyan('Next steps:')}
   ${chalk.dim('1.')} cd ${name}
   ${chalk.dim('2.')} ${cmdSet.install}
-  ${
-    hasDatabase
+  ${hasDatabase
       ? `${chalk.dim('3.')} Set up your database URL in .env
   ${chalk.dim('4.')} ${cmdSet.dbGenerate}
   ${chalk.dim('5.')} ${cmdSet.dbPush}
   ${chalk.dim('6.')} ${cmdSet.dev}`
       : `${chalk.dim('3.')} ${cmdSet.dev}`
-  }
+    }
 
 ${chalk.dim('Project Summary:')}
   • Framework: ${framework === 'express' ? 'Express' : 'Fastify'}

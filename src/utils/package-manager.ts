@@ -1,6 +1,6 @@
 import path from 'path'
 import fs from 'fs-extra'
-import { $ } from 'bun'
+import { execSync } from 'child_process'
 import { PACKAGE_MANAGER_VERSIONS, FEATURE_DEPS } from '../constants'
 import type { ProjectConfig } from '../prompts'
 import { FileOperationError } from '../core/errors'
@@ -15,9 +15,8 @@ export async function getPkgMangerVersion(pm: string): Promise<string> {
     }[pm]
 
     if (!versionCmd) throw new Error(`Unknown package manager: ${pm}`)
-
-    const res = await $`${versionCmd}`.text()
-    return `${pm}@${res.trim()}`
+    const result = execSync(versionCmd, { encoding: 'utf8' }).trim()
+    return `${pm}@${result}`
   } catch (error) {
     const fallback = PACKAGE_MANAGER_VERSIONS[pm as keyof typeof PACKAGE_MANAGER_VERSIONS]
     if (fallback) {
@@ -30,7 +29,6 @@ export async function getPkgMangerVersion(pm: string): Promise<string> {
 
 export async function updateDeps(projectDir: string, config: ProjectConfig): Promise<void> {
   const targetAppDir = config.type === 'monorepo' ? path.join(projectDir, 'apps/api') : projectDir
-
   const pkgPath = path.join(targetAppDir, 'package.json')
 
   try {
@@ -74,13 +72,8 @@ export async function updateDeps(projectDir: string, config: ProjectConfig): Pro
       if (featureDeps) {
         const depsForFramework = (featureDeps[config.framework as keyof typeof featureDeps] ??
           {}) as Record<string, string>
-        const commonDeps = (featureDeps['common' as keyof typeof featureDeps] ?? {}) as Record<
-          string,
-          string
-        >
-
+        const commonDeps = (featureDeps['common' as keyof typeof featureDeps] ?? {}) as Record<string, string>
         const finalDeps: Record<string, string> = { ...commonDeps, ...depsForFramework }
-
         for (const [pkgName, version] of Object.entries(finalDeps)) {
           if (pkgName.startsWith('@types/')) {
             pkg.devDependencies[pkgName] = version
