@@ -1,7 +1,7 @@
 {
   "name": "rapidstack-cli",
   "version": "1.3.0",
-  "description": "Create a ready-to-run Express or Fastify API with login, database and security set up",
+  "description": "Start your Node.js API with login, database and security already working. Express or Fastify, TypeScript or JavaScript.",
   "author": "Gaurav Paliwal <gmpaliwal21@gmail.com>",
   "license": "MIT",
   "type": "module",

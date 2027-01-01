@@ -30,7 +30,14 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Check that npm accepts the package, without publishing it
-        run: npm stage publish ./pack/*.tgz --access public --dry-run
+        # npm refuses versions that already exist, so the trial copy gets a number that is never used.
+        run: |
+          mkdir trial
+          tar -xzf pack/*.tgz -C trial
+          jq '.version = "999.0.0"' trial/package/package.json > trial/package.json
+          mv trial/package.json trial/package/package.json
+          tar -czf trial.tgz -C trial package
+          npm stage publish ./trial.tgz --access public --dry-run
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
