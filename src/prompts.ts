@@ -1,136 +1,65 @@
 import * as p from '@clack/prompts'
-import path from 'path'
-import fs from 'fs-extra'
+import { existsSync } from 'node:fs'
+import { checkName, type Feature, type ProjectConfig } from './config'
 
-export interface ProjectConfig {
-  name: string
-  type: 'standalone' | 'monorepo'
-  framework: 'express' | 'fastify'
-  language: 'typescript' | 'javascript'
-  packageManager: 'bun' | 'pnpm' | 'npm' | 'yarn'
-  dbType?: 'postgres' | 'mongo' | 'mysql'
-  features: string[]
-  askDb: boolean
-}
+const pick = <T extends string>(message: string, options: { value: T; label: string; hint?: string }[], initialValue: T) =>
+  p.select({ message, initialValue, options: options as any }) as Promise<T>
 
-function detectPackageManager(): 'bun' | 'pnpm' | 'npm' | 'yarn' {
-  const userAgent = process.env.npm_config_user_agent || ''
-
-  if (userAgent.includes('bun')) return 'bun'
-  if (userAgent.includes('pnpm')) return 'pnpm'
-  if (userAgent.includes('yarn')) return 'yarn'
-
-  return 'npm'
-}
-
-export async function getUserInputs(): Promise<ProjectConfig> {
-  const detectedPM = detectPackageManager()
-
-  const ans = await p.group(
+/** Asks only for what was not given on the command line. */
+export async function askMissing(given: Partial<ProjectConfig>, packageManager: ProjectConfig['packageManager']): Promise<ProjectConfig> {
+  const answers = await p.group(
     {
-      name: () =>
+      name: async () =>
+        given.name ??
         p.text({
           message: 'Project name',
-          placeholder: 'rapidstack-app',
-          defaultValue: 'rapidstack-app',
-          validate: val => {
-            if (!val) return 'Project name is required'
-            if (!/^[a-z0-9-]+$/.test(val)) {
-              return 'Use lowercase letters, numbers, and hyphens only'
-            }
-            if (val.length > 214) {
-              return 'Name too long (max 214 chars for npm)'
-            }
-            if (fs.existsSync(path.join(process.cwd(), val))) {
-              return `"${val}" already exists`
-            }
-            return undefined
+          placeholder: 'my-api',
+          defaultValue: 'my-api',
+          validate: value => {
+            const name = value || 'my-api'
+            return checkName(name) ?? (existsSync(name) ? `"${name}" already exists` : undefined)
           },
         }),
-
-      type: () =>
-        p.select({
-          message: 'Project type',
-          initialValue: 'standalone',
-          options: [
-            { value: 'standalone', label: 'Standalone app' },
-            { value: 'monorepo', label: 'Monorepo (Turborepo)' },
+      type: async () =>
+        given.type ?? pick('Project type', [{ value: 'standalone', label: 'One app' }, { value: 'monorepo', label: 'Monorepo', hint: 'Turborepo' }], 'standalone'),
+      framework: async () =>
+        given.framework ?? pick('Framework', [{ value: 'express', label: 'Express' }, { value: 'fastify', label: 'Fastify' }], 'express'),
+      language: async () =>
+        given.language ?? pick('Language', [{ value: 'typescript', label: 'TypeScript' }, { value: 'javascript', label: 'JavaScript' }], 'typescript'),
+      packageManager: async () =>
+        given.packageManager ?? pick('Package manager', (['npm', 'pnpm', 'yarn', 'bun'] as const).map(value => ({ value, label: value })), packageManager),
+      database: async () =>
+        given.database ??
+        pick(
+          'Database',
+          [
+            { value: 'none', label: 'None' },
+            { value: 'postgres', label: 'PostgreSQL', hint: 'Prisma' },
+            { value: 'mysql', label: 'MySQL', hint: 'Prisma' },
+            { value: 'mongo', label: 'MongoDB', hint: 'Mongoose' },
           ],
-        }),
-
-      framework: () =>
-        p.select({
-          message: 'Framework',
-          initialValue: 'express',
-          options: [
-            { value: 'express', label: 'Express' },
-            { value: 'fastify', label: 'Fastify (faster)' },
-          ],
-        }),
-
-      language: () =>
-        p.select({
-          message: 'Language',
-          initialValue: 'typescript',
-          options: [
-            { value: 'typescript', label: 'TypeScript' },
-            { value: 'javascript', label: 'JavaScript' },
-          ],
-        }),
-
-      packageManager: () =>
-        p.select({
-          message: 'Package manager',
-          initialValue: detectedPM,
-          options: [
-            { value: 'bun', label: 'Bun (fastest)' },
-            { value: 'pnpm', label: 'pnpm (efficient)' },
-            { value: 'npm', label: 'npm (default)' },
-            { value: 'yarn', label: 'Yarn (classic)' },
-          ],
-        }),
-
-      askDb: () =>
-        p.confirm({
-          message: 'Do you want to configure a database?',
-          initialValue: false,
-        }),
-
-      dbType: ({ results }) =>
-        results.askDb === true
-          ? p.select({
-              message: 'Select database setup',
-              initialValue: 'postgres',
-              options: [
-                { value: 'postgres', label: 'PostgreSQL' },
-                { value: 'mongo', label: 'MongoDB' },
-                { value: 'mysql', label: 'MySQL' },
-              ],
-            })
-          : undefined,
-
-      features: ({ results }) =>
+          'none'
+        ),
+      features: async ({ results }) =>
+        given.features ??
         p.multiselect({
-          message: 'Select features',
+          message: 'Features (space to select, enter to confirm)',
+          required: false,
+          initialValues: ['logger', 'security'] as Feature[],
           options: [
-            { value: 'config', label: '.env + config module', hint: 'Recommended' },
-            { value: 'logger', label: 'Pino logger', hint: 'Recommended' },
-            { value: 'security', label: 'Helmet + CORS + Rate limiting', hint: 'Recommended' },
-            { value: 'validation', label: 'Zod validation middleware' },
-            ...(results.askDb === true
-              ? [{ value: 'auth', label: 'JWT Auth + Refresh tokens', hint: 'Requires database' }]
-              : []),
+            { value: 'logger' as Feature, label: 'Logging', hint: 'Pino' },
+            { value: 'security' as Feature, label: 'Security headers, CORS and rate limits' },
+            { value: 'validation' as Feature, label: 'Input validation', hint: 'Zod' },
+            ...(results.database !== 'none' ? [{ value: 'auth' as Feature, label: 'Login', hint: 'email, password and JWT' }] : []),
           ],
-          initialValues: ['config', 'logger'],
         }),
     },
     {
       onCancel: () => {
-        p.cancel('Cancelled')
+        p.cancel('Cancelled. Nothing was created.')
         process.exit(0)
       },
     }
   )
-
-  return ans as ProjectConfig
+  return answers as ProjectConfig
 }

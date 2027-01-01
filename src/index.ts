@@ -1,215 +1,126 @@
-import chalk from 'chalk'
 import * as p from '@clack/prompts'
-import path from 'path'
-import { execSync } from 'child_process'
-import { fileURLToPath } from 'url'
-import { getUserInputs } from './prompts'
-import { validatePackageManager, validateProject } from './validator'
-import { createStructure } from './generators/structure-generator'
-import { copyFeatures } from './generators/feature-copier'
-import { generateApp } from './generators/app-generator'
-import { generateIndex } from './generators/index-generator'
-import { transformToJavaScript } from './transformers/js-transformer'
-import { updateScripts } from './transformers/script-updater'
-import { updateDeps } from './utils/package-manager'
-import { replacePlaceholders } from './utils/template'
-import { buildProjectStructure } from './utils/structure-builder'
-import fs from 'fs-extra'
-import boxen from 'boxen'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { CHOICES, FEATURES, UserError, checkName, completeConfig, type Feature, type ProjectConfig } from './config'
+import { createRepository, generateProject, nextSteps, packageManagerVersion } from './generate'
+import { askMissing } from './prompts'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
+const root = fileURLToPath(new URL('..', import.meta.url))
+const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
-const pkgPath = path.join(__dirname, '../package.json')
-const pkgJson = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+const HELP = `rapidstack-cli ${version}: create a ready-to-run Node.js API
 
-const cliName = 'rapidstack-cli'
-const version = pkgJson.version
-const args = process.argv.slice(2)
-const templatesDir = path.join(__dirname, '../templates')
+Usage:
+  npx rapidstack-cli [name] [options]
+  bunx rapidstack-cli [name] [options]
 
-if (args.includes('-v') || args.includes('--version')) {
-  console.log(`${cliName} v${version}`)
-  process.exit(0)
+Options:
+  --type <${CHOICES.type.join('|')}>
+  --framework <${CHOICES.framework.join('|')}>
+  --language <${CHOICES.language.join('|')}>
+  --pm <${CHOICES.packageManager.join('|')}>
+  --db <${CHOICES.database.join('|')}>
+  --features <list>    any of ${FEATURES.join(',')} or none
+  -y, --yes            use the defaults for everything you did not give
+  --no-git             do not create a git repository
+  -h, --help
+  -v, --version
+
+Without options, it asks you.
+
+Example:
+  npx rapidstack-cli my-api --db postgres --features logger,security,auth --yes`
+
+/** npm, pnpm, Yarn and Bun name themselves when they start a package. */
+function detectPackageManager(): ProjectConfig['packageManager'] {
+  const starter = process.env.npm_config_user_agent ?? ''
+  return CHOICES.packageManager.find(name => starter.startsWith(name + '/')) ?? 'npm'
 }
 
-if (args.includes('-h') || args.includes('--help')) {
-  console.log(`
-${chalk.bold.cyan('RapidStack')} ${chalk.dim(`v${version}`)}
-
-${chalk.bold('Usage:')}
-  ${chalk.cyan(`npx ${cliName}`)}           
-  ${chalk.cyan(`bunx ${cliName}`)}             
-  ${chalk.cyan(`pnpm dlx ${cliName}`)}       
-  ${chalk.cyan(`yarn dlx ${cliName}`)}        
-
-${chalk.bold('Options:')}
-  ${chalk.cyan('-h, --help')}     
-  ${chalk.cyan('-v, --version')}   
-
-${chalk.bold('Examples:')}
-  npx ${cliName}
-  npx ${cliName} --version
-`)
-  process.exit(0)
+function oneOf<T extends string>(option: string, value: string | undefined, allowed: readonly T[]): T | undefined {
+  if (value === undefined || allowed.includes(value as T)) return value as T | undefined
+  throw new UserError(`${option} must be one of: ${allowed.join(', ')}`)
 }
 
-function logValidation(validate: any) {
-  for (const wrn of validate.warnings) p.log.warn(chalk.yellow(wrn))
-  for (const err of validate.errors) p.log.error(chalk.red(` ${err}`))
-}
-
-const commands: Record<string, Record<string, string>> = {
-  bun: {
-    install: 'bun install',
-    dev: 'bun dev',
-    dbGenerate: 'bun db:generate',
-    dbPush: 'bun db:push',
-  },
-  pnpm: {
-    install: 'pnpm install',
-    dev: 'pnpm dev',
-    dbGenerate: 'pnpm db:generate',
-    dbPush: 'pnpm db:push',
-  },
-  npm: {
-    install: 'npm install',
-    dev: 'npm run dev',
-    dbGenerate: 'npm run db:generate',
-    dbPush: 'npm run db:push',
-  },
-  yarn: {
-    install: 'yarn install',
-    dev: 'yarn dev',
-    dbGenerate: 'yarn db:generate',
-    dbPush: 'yarn db:push',
-  },
-}
-
-async function createWorkspaceConfig(projectDir: string, config: any) {
-  if (config.type === 'monorepo' && config.packageManager === 'pnpm') {
-    const workspaceContent = `packages:
-  - 'apps/*'
-  - 'packages/*'
-`
-    await fs.writeFile(path.join(projectDir, 'pnpm-workspace.yaml'), workspaceContent)
-  }
-}
-
-async function initGit(projectDir: string): Promise<boolean> {
+function readOptions() {
   try {
-    execSync(`git init -q "${projectDir}"`, { stdio: 'ignore' })
-    execSync(`git -C "${projectDir}" add .`, { stdio: 'ignore' })
-    execSync(`git -C "${projectDir}" commit -qm "chore: initial commit via RapidStack"`, { stdio: 'ignore' })
-    return true
-  } catch {
-    p.log.warn(chalk.yellow('Git initialization failed (git may not be installed or accessible).'))
-    return false
-  }
-}
-
-async function main() {
-  p.intro(
-    boxen(
-      `${chalk.bold.cyan('RapidStack')} — ${chalk.whiteBright('Production Node.js Boilerplate')}\n` +
-      `${chalk.gray('Fast | Modular | Secure')}`,
-      {
-        padding: 1,
-        margin: 1,
-        borderStyle: 'round',
-        borderColor: 'blue',
-        align: 'center',
-      }
-    )
-  )
-
-  const config = await getUserInputs()
-  const validate = await validateProject(config)
-
-  logValidation(validate)
-
-  if (!validate.valid) {
-    p.outro(chalk.red('Please fix the errors above and try again'))
-    process.exit(1)
-  }
-
-  await validatePackageManager(config.packageManager)
-
-  const s = p.spinner()
-  s.start('Generating project...')
-  const projectDir = path.resolve(process.cwd(), config.name)
-
-  try {
-    await createStructure(projectDir, config, templatesDir)
-    await createWorkspaceConfig(projectDir, config)
-    await copyFeatures(projectDir, config, templatesDir)
-    await generateApp(projectDir, config, templatesDir)
-    await generateIndex(projectDir, config, templatesDir)
-    await updateDeps(projectDir, config)
-
-    if (config.language === 'javascript') {
-      await transformToJavaScript(projectDir, config)
-    }
-
-    await updateScripts(projectDir, config)
-    await replacePlaceholders(projectDir, config)
-
-    const gitInitialized = await initGit(projectDir)
-    s.stop(chalk.green('✓ Project created successfully!'))
-
-    showNextSteps(config, gitInitialized)
-  } catch (error) {
-    s.stop(chalk.red('Failed to create project!'))
-    if (error instanceof Error) p.log.error(chalk.red(error.message))
-    const shouldCleanup = await p.confirm({
-      message: 'Do you want to remove the partially created project?',
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        type: { type: 'string' },
+        framework: { type: 'string' },
+        language: { type: 'string' },
+        pm: { type: 'string' },
+        db: { type: 'string' },
+        features: { type: 'string' },
+        yes: { type: 'boolean', short: 'y' },
+        'no-git': { type: 'boolean' },
+        help: { type: 'boolean', short: 'h' },
+        version: { type: 'boolean', short: 'v' },
+      },
     })
-    if (shouldCleanup)
-      await fs.remove(projectDir).catch(() => p.log.warn(chalk.yellow('Cleanup failed.')))
-    process.exit(1)
+  } catch (error) {
+    throw new UserError((error as Error).message)
   }
 }
 
-function showNextSteps(config: any, gitInitialized: boolean) {
-  const { name, type, framework, language, packageManager, dbType } = config
-  const cmdSet = commands[packageManager] || commands.npm
-  const isMonorepo = type === 'monorepo'
-  const hasDatabase = config.askDb && dbType
-
-  const dbDisplayName =
-    {
-      postgres: 'PostgreSQL (Prisma)',
-      mongo: 'MongoDB (Mongoose)',
-      mysql: 'MySQL (Prisma)',
-    }[dbType as string] || 'None'
-
-  p.outro(`
-${chalk.bold.green(name)} is ready! 🚀${gitInitialized ? '' : chalk.yellow(' (git not initialized)')}
-
-${chalk.cyan('Next steps:')}
-  ${chalk.dim('1.')} cd ${name}
-  ${chalk.dim('2.')} ${cmdSet.install}
-  ${hasDatabase
-      ? `${chalk.dim('3.')} Set up your database URL in .env
-  ${chalk.dim('4.')} ${cmdSet.dbGenerate}
-  ${chalk.dim('5.')} ${cmdSet.dbPush}
-  ${chalk.dim('6.')} ${cmdSet.dev}`
-      : `${chalk.dim('3.')} ${cmdSet.dev}`
-    }
-
-${chalk.dim('Project Summary:')}
-  • Framework: ${framework === 'express' ? 'Express' : 'Fastify'}
-  • Language: ${language === 'typescript' ? 'TypeScript' : 'JavaScript'}
-  • Package Manager: ${packageManager.toUpperCase()}
-  • Architecture: ${isMonorepo ? 'Monorepo (Turborepo)' : 'Standalone'}
-  ${hasDatabase ? `• Database: ${dbDisplayName}` : ''}
-
-${chalk.dim('Structure:')}
-${buildProjectStructure(config)}
-`)
+function readFeatures(value: string | undefined): Feature[] | undefined {
+  if (value === undefined) return undefined
+  if (value === 'none') return []
+  return value.split(',').map(name => oneOf('--features', name.trim(), FEATURES)!)
 }
 
-main().catch(err => {
-  console.error(chalk.red('Unexpected error:'), err)
-  process.exit(1)
+async function main(): Promise<void> {
+  const { values, positionals } = readOptions()
+  if (values.help) return console.log(HELP)
+  if (values.version) return console.log(version)
+  if (positionals.length > 1) throw new UserError(`Unexpected argument: ${positionals[1]}`)
+
+  const given: Partial<ProjectConfig> = {
+    name: positionals[0],
+    type: oneOf('--type', values.type, CHOICES.type),
+    framework: oneOf('--framework', values.framework, CHOICES.framework),
+    language: oneOf('--language', values.language, CHOICES.language),
+    packageManager: oneOf('--pm', values.pm, CHOICES.packageManager),
+    database: oneOf('--db', values.db, CHOICES.database),
+    features: readFeatures(values.features),
+  }
+  const known = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined))
+  const defaults: ProjectConfig = {
+    name: 'my-api',
+    type: 'standalone',
+    framework: 'express',
+    language: 'typescript',
+    packageManager: detectPackageManager(),
+    database: 'none',
+    features: ['logger', 'security'],
+  }
+  if (!values.yes && !process.stdin.isTTY) throw new UserError('Nobody can answer questions here. Add --yes to use the defaults')
+
+  p.intro('RapidStack')
+  const config = completeConfig(values.yes ? { ...defaults, ...known } : await askMissing(known, defaults.packageManager))
+  const problem = checkName(config.name)
+  if (problem) throw new UserError(`Project name: ${problem}`)
+  const target = resolve(config.name)
+  if (existsSync(target)) throw new UserError(`"${config.name}" already exists`)
+
+  try {
+    generateProject(target, join(root, 'dist/templates'), config)
+  } catch (error) {
+    // The folder did not exist before, so everything in it was created here.
+    rmSync(target, { recursive: true, force: true })
+    throw error
+  }
+  p.log.success(`Created ${config.name}`)
+  if (!values['no-git'] && !createRepository(target)) p.log.warn('No git commit was made. Check that git is installed and that your name and email are set.')
+  if (!packageManagerVersion(config.packageManager)) p.log.warn(`${config.packageManager} was not found. Install it before you continue.`)
+  p.outro(`Next steps:\n\n${nextSteps(config).map(step => `   ${step}`).join('\n')}\n`)
+}
+
+main().catch(error => {
+  if (error instanceof UserError) p.log.error(error.message)
+  else console.error(error)
+  process.exitCode = 1
 })
