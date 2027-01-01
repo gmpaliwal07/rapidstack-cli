@@ -94,3 +94,12 @@ jobs:
         run: |
           (cd demo && ${{ matrix.pm }} run start > ../server.log 2>&1) &
           bun test/check-server.ts http://localhost:3000 || { cat server.log; exit 1; }
+
+  # One result to require before merging, whatever the list above contains.
+  all:
+    name: All checks
+    if: always()
+    needs: [test, projects]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test.result }} ${{ needs.projects.result }}" = "success success"
