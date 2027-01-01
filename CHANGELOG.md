@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- Updated the library that asks the questions (`@clack/prompts` 1.9.0).
+- The README explains the created files, the login requests and how to protect a route.
+
 ## 1.3.0
 
 ### Security
