@@ -1,7 +1,7 @@
 {
   "name": "rapidstack-cli",
-  "version": "1.2.6",
-  "description": "Production-ready Node.js boilerplate generator - Express/Fastify in <10s",
+  "version": "1.3.0",
+  "description": "Create a ready-to-run Express or Fastify API with login, database and security set up",
   "author": "Gaurav Paliwal <gmpaliwal21@gmail.com>",
   "license": "MIT",
   "type": "module",
@@ -14,13 +14,16 @@
     "typescript",
     "javascript",
     "node",
+    "bun",
     "prisma",
     "mongodb",
-    "postgresql"
+    "postgresql",
+    "mysql",
+    "jwt"
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/gmpaliwal07/rapidstack-cli.git"
+    "url": "git+https://github.com/gmpaliwal07/rapidstack-cli.git"
   },
   "bugs": {
     "url": "https://github.com/gmpaliwal07/rapidstack-cli/issues"
@@ -30,46 +33,26 @@
     "access": "public"
   },
   "bin": {
-    "rapidstack-cli": "./dist/cli.cjs"
+    "rapidstack-cli": "dist/cli.js"
   },
   "files": [
-    "dist/cli.cjs",
-    "dist/index.js",
-    "templates"
+    "dist"
   ],
   "scripts": {
-    "dev": "bun run src/index.ts",
-    "start": "bun dist/cli.cjs",
-    "build": "bun build src/index.ts --outfile dist/index.js --target node --format cjs --minify --external:@babel/core --external:@babel/preset-typescript",
-    "postbuild": "bun run scripts/postbuild.ts && chmod +x dist/cli.cjs",
-    "prepublishOnly": "bun run build",
-    "clean": "rm -rf dist",
-    "typecheck": "tsc --noEmit",
-    "format": "prettier --write \"**/*.{ts,js,json,md,yaml}\" --cache",
-    "prepare": "husky install"
+    "dev": "bun scripts/build-templates.ts && bun src/index.ts",
+    "build": "bun scripts/build-templates.ts && bun build src/index.ts --outfile dist/cli.js --target node --format esm --packages external --banner \"#!/usr/bin/env node\"",
+    "typecheck": "tsc",
+    "test": "bun run build && bun test",
+    "prepublishOnly": "bun run build"
   },
   "dependencies": {
-    "@babel/core": "^7.28.5",
-    "@babel/preset-typescript": "^7.28.5",
-    "@clack/prompts": "^0.11.0",
-    "boxen": "^8.0.1",
-    "chalk": "^5.3.0",
-    "fs-extra": "^11.2.0",
-    "pino": "^10.1.0",
-    "prettier": "^3.7.3",
-    "prisma": "^7.0.1"
+    "@clack/prompts": "^0.11.0"
   },
   "devDependencies": {
-    "@types/babel__core": "^7.20.5",
-    "@types/fs-extra": "^11.0.4",
     "@types/node": "^22.7.5",
-    "@types/bun": "^1.3.3",
-    "husky": "^9.1.6",
-    "lint-staged": "^15.2.10",
     "typescript": "^5.6.2"
   },
   "engines": {
-    "node": ">=20.0.0",
-    "bun": ">=1.1.0"
+    "node": ">=20.19.0"
   }
 }

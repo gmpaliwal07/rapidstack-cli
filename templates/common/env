@@ -1,0 +1,23 @@
+NODE_ENV=development
+PORT=3000
+LOG_LEVEL=info
+#? database
+
+DATABASE_URL={{databaseUrl}}
+#?
+#? auth
+
+# At least 32 characters. Create one with: openssl rand -base64 48
+JWT_SECRET={{jwtSecret}}
+ACCESS_TOKEN_MINUTES=15
+REFRESH_TOKEN_DAYS=7
+#?
+#? security
+
+# Websites that may call this API from a browser, separated by commas
+ALLOWED_ORIGINS=http://localhost:5173
+
+# How many proxies are in front of the app, such as a load balancer. 0 if none.
+# If this is wrong, rate limits count the wrong address.
+TRUSTED_PROXIES=0
+#?

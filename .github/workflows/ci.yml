@@ -2,94 +2,95 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
+  workflow_call:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
-  typecheck:
-    name: Type Check
+  test:
+    name: Test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bun-version: 1.1.38
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun pm pack --ignore-scripts --destination pack
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: pack/*.tgz
+          if-no-files-found: error
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Type check
-        run: bun run typecheck
-
-  build:
-    name: Build
+  # Creates projects with the packed package, as users get it, and signs in to them.
+  projects:
+    name: ${{ matrix.pm }}, ${{ matrix.type }}, ${{ matrix.framework }}, ${{ matrix.language }}, ${{ matrix.db }}, Node ${{ matrix.node }}
+    needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pm: npm, type: standalone, framework: express, language: typescript, db: postgres, node: 22 }
+          - { pm: npm, type: monorepo, framework: fastify, language: typescript, db: mongo, node: 24 }
+          - { pm: pnpm, type: standalone, framework: fastify, language: javascript, db: mysql, node: 24 }
+          - { pm: pnpm, type: monorepo, framework: express, language: typescript, db: postgres, node: 22 }
+          - { pm: yarn, type: standalone, framework: express, language: javascript, db: mongo, node: 22 }
+          - { pm: yarn, type: monorepo, framework: fastify, language: typescript, db: mysql, node: 24 }
+          - { pm: bun, type: standalone, framework: fastify, language: typescript, db: postgres, node: 22 }
+          - { pm: bun, type: monorepo, framework: express, language: javascript, db: mysql, node: 24 }
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bun-version: 1.1.38
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build
-        run: bun run build
-
-      - name: Check build artifacts
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - name: Start the database
         run: |
-          if [ ! -f "dist/cli.cjs" ]; then
-            echo "Build failed: cli.cjs not found"
-            exit 1
-          fi
-          echo "Build successful"
-
-  publish:
-    name: Publish to npm
-    runs-on: ubuntu-latest
-    needs: [typecheck, build]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+          case ${{ matrix.db }} in
+            postgres) docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17-alpine ;;
+            mysql) docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root mysql:8.4 ;;
+            mongo) docker run -d --name db -p 27017:27017 mongo:8 ;;
+          esac
+      - name: Create a project with Node.js only
+        run: |
+          npm install --global --ignore-scripts ./rapidstack-cli-*.tgz
+          rapidstack-cli demo --yes --no-git --pm ${{ matrix.pm }} --type ${{ matrix.type }} --framework ${{ matrix.framework }} --language ${{ matrix.language }} --db ${{ matrix.db }} --features logger,security,auth
+      - if: matrix.pm == 'pnpm' || matrix.pm == 'yarn'
+        run: npm install --global ${{ matrix.pm }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.1.38
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build
-        run: bun run build
-
-      - name: Setup Node for npm publish
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Publish to npm
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-  all-checks:
-    name: All Checks Passed
-    runs-on: ubuntu-latest
-    needs: [typecheck, build]
-    steps:
-      - name: All checks passed
-        run: echo "All CI checks passed"
+          bun-version: 1.5.0
+      - name: Install
+        working-directory: demo
+        run: ${{ matrix.pm }} install
+      - name: Set up the database tables
+        if: matrix.db != 'mongo'
+        working-directory: demo
+        run: |
+          ${{ matrix.pm }} run db:generate
+          for i in $(seq 30); do ${{ matrix.pm }} run db:push && exit 0; sleep 2; done; exit 1
+      - name: Check types and build
+        if: matrix.language == 'typescript'
+        working-directory: demo
+        run: |
+          ${{ matrix.pm }} run typecheck
+          ${{ matrix.pm }} run build
+      - name: Start the server and sign in
+        run: |
+          (cd demo && ${{ matrix.pm }} run start > ../server.log 2>&1) &
+          bun test/check-server.ts http://localhost:3000 || { cat server.log; exit 1; }
