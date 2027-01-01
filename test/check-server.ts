@@ -65,7 +65,7 @@ check('an unknown website is not allowed', await cors('https://evil.example'), n
 check('the configured website is allowed', await cors('http://localhost:5173'), 'http://localhost:5173')
 check('security headers are set', (await send('GET', '/health')).headers.get('x-content-type-options'), 'nosniff')
 const broken = await send('POST', '/auth/login', '{broken')
-check('broken JSON gives a clean error', [broken.status, / at |node_modules/.test(broken.text)], [400, false])
+check('broken JSON gives a clean error', [broken.status, /:\d+:\d+|node_modules/.test(broken.text)], [400, false])
 check('an unknown page', (await send('GET', '/nope')).json, { error: 'Not found' })
 const guesses = await Promise.all(Array.from({ length: 25 }, () => send('POST', '/auth/login', { email: 'nobody@example.com', password: 'x' }, { 'x-forwarded-for': String(Math.random()) })))
 check('password guessing is slowed down', guesses.some(r => r.status === 429), true)

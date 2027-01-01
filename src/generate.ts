@@ -113,6 +113,16 @@ export function generateProject(target: string, templates: string, config: Proje
     write(join(app, 'tsconfig.build.json'), json({ extends: './tsconfig.json', compilerOptions: { rootDir: 'src', outDir: 'dist' }, include: ['src'] }))
   }
   if (monorepo) writeMonorepo(target, config, write)
+  if (config.packageManager === 'pnpm') write(join(target, 'pnpm-workspace.yaml'), pnpmSettings(config))
+}
+
+const WORKSPACES = ['apps/*', 'packages/*']
+
+/** pnpm 11 stops until every package with an install script is allowed or refused. None of these need theirs. */
+function pnpmSettings(config: ProjectConfig): string {
+  const refused = [...(usesSql(config) ? ['prisma', '@prisma/engines'] : []), ...(config.language === 'typescript' ? ['esbuild'] : [])]
+  const packages = config.type === 'monorepo' ? WORKSPACES : ['.']
+  return `packages:\n${packages.map(p => `  - '${p}'\n`).join('')}${refused.length ? `\n# Install scripts that are not needed\nallowBuilds:\n${refused.map(p => `  '${p}': false\n`).join('')}` : ''}`
 }
 
 const COMPILER_OPTIONS = {
@@ -132,7 +142,6 @@ function writeMonorepo(target: string, config: ProjectConfig, write: Write): voi
   const pm = config.packageManager
   const typescript = config.language === 'typescript'
   const sql = usesSql(config)
-  const workspaces = ['apps/*', 'packages/*']
   const tasks = ['dev', 'start', ...(typescript ? ['build', 'typecheck'] : []), ...(sql ? ['db:generate', 'db:push'] : [])]
   write(
     join(target, 'package.json'),
@@ -142,10 +151,9 @@ function writeMonorepo(target: string, config: ProjectConfig, write: Write): voi
       packageManager: `${pm}@${packageManagerVersion(pm) ?? FALLBACK_VERSIONS[pm]}`,
       scripts: Object.fromEntries(tasks.map(task => [task, `turbo run ${task}`])),
       devDependencies: versionsOf(['turbo']),
-      ...(pm !== 'pnpm' && { workspaces }),
+      ...(pm !== 'pnpm' && { workspaces: WORKSPACES }),
     })
   )
-  if (pm === 'pnpm') write(join(target, 'pnpm-workspace.yaml'), `packages:\n${workspaces.map(w => `  - '${w}'\n`).join('')}`)
   write(
     join(target, 'turbo.json'),
     json({
@@ -228,7 +236,7 @@ function ciWorkflow(config: ProjectConfig): string {
   const setup = {
     npm: '',
     // In a monorepo the version comes from "packageManager" in package.json.
-    pnpm: '      - uses: pnpm/action-setup@v4\n' + (config.type === 'monorepo' ? '' : '        with:\n          version: 10\n'),
+    pnpm: '      - uses: pnpm/action-setup@v4\n' + (config.type === 'monorepo' ? '' : '        with:\n          version: 11\n'),
     yarn: '      - run: corepack enable\n',
     bun: '      - uses: oven-sh/setup-bun@v2\n',
   }[pm]

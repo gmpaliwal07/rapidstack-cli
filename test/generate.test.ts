@@ -80,6 +80,11 @@ test.each(CHOICES.packageManager)('monorepo with %s', packageManager => {
   expect(existsSync(join(p.dir, '.gitignore'))).toBe(true)
 })
 
+test('pnpm gets a decision for every install script', () => {
+  const p = generate({ packageManager: 'pnpm', database: 'postgres' })
+  expect(Bun.YAML.parse(p.read('pnpm-workspace.yaml'))).toEqual({ packages: ['.'], allowBuilds: { prisma: false, '@prisma/engines': false, esbuild: false } })
+})
+
 test('login needs a database', () => {
   expect(() => completeConfig({ ...base, features: ['auth'] })).toThrow(UserError)
   expect(completeConfig({ ...base, database: 'mongo', features: ['auth'] }).features).toContain('validation')

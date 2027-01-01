@@ -66,12 +66,12 @@ jobs:
             mysql) docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root mysql:8.4 ;;
             mongo) docker run -d --name db -p 27017:27017 mongo:8 ;;
           esac
+      - if: matrix.pm == 'pnpm' || matrix.pm == 'yarn'
+        run: npm install --global ${{ matrix.pm }}
       - name: Create a project with Node.js only
         run: |
           npm install --global --ignore-scripts ./rapidstack-cli-*.tgz
           rapidstack-cli demo --yes --no-git --pm ${{ matrix.pm }} --type ${{ matrix.type }} --framework ${{ matrix.framework }} --language ${{ matrix.language }} --db ${{ matrix.db }} --features logger,security,auth
-      - if: matrix.pm == 'pnpm' || matrix.pm == 'yarn'
-        run: npm install --global ${{ matrix.pm }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
