@@ -1,6 +1,7 @@
-# Publishes to npm when a version tag such as v1.3.0 is pushed.
+# Hands a release to npm when a version tag such as v1.3.0 is pushed.
 # npm trusts this workflow directly ("Trusted Publisher" in the package settings), so no token is stored.
-# The "npm" environment makes every release wait until the owner approves it.
+# The owner approves twice: here, for the "npm" environment, and on npm with 2FA.
+# This workflow can only stage a version. It cannot make it public on npm.
 name: Release
 
 on:
@@ -16,7 +17,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   publish:
-    name: Publish to npm
+    name: Stage on npm
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -37,10 +38,11 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package
-      - run: npm publish ./rapidstack-cli-*.tgz --access public --ignore-scripts
+      - run: npm stage publish ./rapidstack-cli-*.tgz --access public
 
   github:
     name: Publish to GitHub

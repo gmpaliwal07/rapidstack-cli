@@ -70,7 +70,7 @@ bun run dev
 
 Templates are in `templates/`, in TypeScript. The build creates the JavaScript versions. Lines between `//? feature` and `//?` are kept only if that feature was chosen.
 
-To release, change the version in `package.json`, merge it, and push a tag such as `v1.3.1`.
+To release, change the version in `package.json`, merge it, and push a tag such as `v1.3.1`. Approve the run on GitHub, then approve the version under **Staged Packages** on npm.
 
 ## License
 
